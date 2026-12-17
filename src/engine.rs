@@ -228,16 +228,49 @@ fn spawn_ffmpeg(cfg: &VelaConfig, w: i32, h: i32, use_hw: bool) -> std::io::Resu
         .spawn()
 }
 
-pub fn advance_playlist(state: &SharedState) {
+pub fn ordered_playlist(cfg: &VelaConfig) -> Vec<String> {
+    let mut disk = list_folder_media(&cfg.video_path);
+    if cfg.sequence.is_empty() {
+        return disk;
+    }
+    let mut ordered = Vec::new();
+    for s in &cfg.sequence {
+        if let Some(pos) = disk.iter().position(|d| d.eq_ignore_ascii_case(s)) {
+            ordered.push(disk.remove(pos));
+        }
+    }
+    ordered.extend(disk);
+    ordered
+}
+
+pub fn step_playlist(state: &SharedState, delta: isize) {
     let mut cfg = state.cfg.lock().unwrap();
-    let items = list_folder_media(&cfg.video_path);
+    let items = ordered_playlist(&cfg);
     if items.len() > 1 {
-        let pos = items.iter().position(|x| x == &cfg.video_path).unwrap_or(0);
-        let next = (pos + 1) % items.len();
+        let next = if cfg.shuffle {
+            let nanos = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.subsec_nanos() as usize)
+                .unwrap_or(1);
+            let cur = items.iter().position(|x| x.eq_ignore_ascii_case(&cfg.video_path)).unwrap_or(0);
+            let mut idx = nanos % items.len();
+            if idx == cur {
+                idx = (idx + 1) % items.len();
+            }
+            idx
+        } else {
+            let cur = items.iter().position(|x| x.eq_ignore_ascii_case(&cfg.video_path)).unwrap_or(0) as isize;
+            let len = items.len() as isize;
+            ((((cur + delta) % len) + len) % len) as usize
+        };
         cfg.video_path = items[next].clone();
         save_config(&cfg);
         state.reload_needed.store(true, Ordering::Relaxed);
     }
+}
+
+pub fn advance_playlist(state: &SharedState) {
+    step_playlist(state, 1);
 }
 
 pub fn start_render_thread(state: Arc<SharedState>) {

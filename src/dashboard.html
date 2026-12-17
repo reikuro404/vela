@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vela — Live Wallpaper Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --sidebar: #0f141e;
+      --card: #151c28;
+      --card-hover: #1b2434;
+      --border: #253147;
+      --ink: #f8fafc;
+      --muted: #94a3b8;
+      --cyan: #22d3ee;
+      --coral: #fb923c;
+      --green: #34d399;
+      --red: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+      user-select: none;
+    }
+    aside {
+      width: 225px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 8px 16px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+    .brand-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #22d3ee, #0284c7);
+      color: #091017;
+      font-weight: 900;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .brand-name { font-size: 18px; font-weight: 800; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.12s;
+    }
+    .nav-btn:hover { background: var(--card); color: var(--ink); }
+    .nav-btn.active {
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      border-color: rgba(34, 211, 238, 0.3);
+    }
+    .sidebar-foot {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .status-pill {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--green);
+      text-align: center;
+    }
+    .status-pill.paused { color: var(--coral); }
+
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .topbar h2 { font-size: 17px; font-weight: 700; }
+    .top-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .search-input {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 12.5px;
+      width: 175px;
+    }
+    button {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.12s;
+    }
+    button:hover { border-color: var(--cyan); background: var(--card-hover); }
+    button.primary { background: var(--cyan); color: #091017; border-color: var(--cyan); }
+    button.active-pill { border-color: var(--cyan); color: var(--cyan); background: rgba(34,211,238,0.12); }
+    button.danger { border-color: #7f1d1d; color: #fca5a5; }
+    button.danger:hover { border-color: var(--red); background: #2a1418; }
+
+    /* Quick Controls Strip */
+    .quick-bar {
+      padding: 10px 22px;
+      background: #0e131c;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .quick-group { display: flex; align-items: center; gap: 6px; }
+    .quick-lbl { color: var(--muted); font-weight: 600; margin-right: 2px; }
+    .mini-select {
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-family: Consolas, monospace;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 22px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 16px;
+    }
+    .wall-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.14s, border-color 0.14s;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .wall-card:hover { transform: translateY(-2px); border-color: var(--cyan); }
+    .wall-card.active { border-color: var(--cyan); box-shadow: 0 0 0 1px var(--cyan); }
+    .wall-card.checked { border-color: var(--coral); box-shadow: 0 0 0 1px var(--coral); }
+
+    .card-top-overlay {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      right: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 2;
+    }
+    .seq-badge {
+      background: rgba(11, 14, 20, 0.85);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .card-actions-overlay {
+      display: flex;
+      gap: 4px;
+      pointer-events: auto;
+      opacity: 0;
+      transition: opacity 0.12s;
+    }
+    .wall-card:hover .card-actions-overlay,
+    .wall-card.checked .card-actions-overlay { opacity: 1; }
+    .icon-btn {
+      background: rgba(11, 14, 20, 0.88);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .icon-btn:hover { border-color: var(--cyan); }
+    .icon-btn.del:hover { border-color: var(--red); color: var(--red); }
+
+    .thumb {
+      width: 100%;
+      height: 134px;
+      background: #080b10;
+      object-fit: cover;
+      display: block;
+    }
+    .card-body {
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tag {
+      font-family: Consolas, monospace;
+      font-size: 10px;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(34, 211, 238, 0.15);
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .portal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .portal-box p { font-size: 13.5px; color: var(--muted); line-height: 1.5; }
+
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 14px;
+      max-width: 920px;
+    }
+    .setting-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .setting-card label { font-size: 12px; color: var(--muted); font-weight: 700; }
+    select {
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: Consolas, monospace;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div class="brand-dot">V</div>
+      <div>
+        <div class="brand-name">Vela</div>
+        <div class="brand-sub">Wallpaper Engine</div>
+      </div>
+    </div>
+    <button class="nav-btn active" data-tab="library">Library & Sequence</button>
+    <button class="nav-btn" data-tab="discover">Moewalls & Wallsflow</button>
+    <button class="nav-btn" data-tab="settings">Performance & Settings</button>
+
+    <div class="sidebar-foot">
+      <div id="statusPill" class="status-pill">Active</div>
+      <div style="display:flex; gap:6px;">
+        <button id="prevBtn" style="flex:1">Prev</button>
+        <button id="toggleBtn" style="flex:2">Pause</button>
+        <button id="nextBtn" style="flex:1">Next</button>
+      </div>
+      <button id="exitBtn" class="danger">Exit Vela</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <h2 id="pageTitle">Wallpaper Library</h2>
+      <div class="top-actions">
+        <input id="searchBox" class="search-input" placeholder="Filter wallpapers..." />
+        <button id="selectModeBtn">Select</button>
+        <button id="selectAllBtn" style="display:none">Select All</button>
+        <button id="playSeqBtn" class="primary" style="display:none">Play Sequence</button>
+        <button id="deleteSelBtn" class="danger" style="display:none">Delete (0)</button>
+        <button id="folderBtn">Folder</button>
+        <button id="addBtn" class="primary">+ Add Media</button>
+      </div>
+    </div>
+
+    <div class="quick-bar">
+      <div class="quick-group">
+        <span class="quick-lbl">FPS:</span>
+        <select id="qFps" class="mini-select"><option value="15">15</option><option value="24">24</option><option value="30">30</option></select>
+        <span class="quick-lbl" style="margin-left:8px">Dim:</span>
+        <select id="qDim" class="mini-select"><option value="0">0%</option><option value="20">20%</option><option value="40">40%</option></select>
+        <span class="quick-lbl" style="margin-left:8px">Speed:</span>
+        <select id="qSpeed" class="mini-select"><option value="false">1.0x</option><option value="true">0.5x</option></select>
+      </div>
+      <div class="quick-group">
+        <span class="quick-lbl">Rotate:</span>
+        <select id="qRotate" class="mini-select">
+          <option value="0">OFF</option><option value="1">1m</option><option value="5">5m</option><option value="15">15m</option><option value="30">30m</option>
+        </select>
+        <button id="shuffleBtn" style="padding:4px 10px;">Shuffle: OFF</button>
+      </div>
+    </div>
+
+    <div class="content">
+      <div id="tab-library">
+        <div id="wallGrid" class="grid"></div>
+      </div>
+
+      <div id="tab-discover" style="display:none">
+        <div class="portal-box">
+          <h3>Direct Moewalls & Wallsflow Integration</h3>
+          <p>
+            Click either portal below to open it inside Vela's built-in browser.
+            Whenever you click <strong>Download</strong> on any live wallpaper (.mp4 / .webm / .gif),
+            Vela automatically saves it to your Library and sets it as your live desktop wallpaper!
+          </p>
+          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px;">
+            <button id="openMoewalls" class="primary">Browse Moewalls.com</button>
+            <button id="openWallsflow" class="primary" style="background:#fb923c; border-color:#fb923c;">Browse Wallsflow.com</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-settings" style="display:none">
+        <div class="settings-grid">
+          <div class="setting-card">
+            <label>Frame Rate (FPS)</label>
+            <select id="cfgFps">
+              <option value="15">15 FPS (Ultra-Light)</option>
+              <option value="24">24 FPS (Balanced)</option>
+              <option value="30">30 FPS (Smooth)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Scaling Mode</label>
+            <select id="cfgScale">
+              <option value="Fill">Fill (Crop to fit)</option>
+              <option value="Fit">Fit (Letterbox)</option>
+              <option value="Stretch">Stretch</option>
+              <option value="Center">Center</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Dim Overlay</label>
+            <select id="cfgDim">
+              <option value="0">0% (Original)</option>
+              <option value="20">20% (Subtle)</option>
+              <option value="40">40% (Dark)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Playback Speed</label>
+            <select id="cfgSpeed">
+              <option value="false">1.0x (Normal)</option>
+              <option value="true">0.5x (Slow Motion)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Auto-Rotate Playlist</label>
+            <select id="cfgRotate">
+              <option value="0">OFF</option>
+              <option value="1">Every 1 minute</option>
+              <option value="5">Every 5 minutes</option>
+              <option value="15">Every 15 minutes</option>
+              <option value="30">Every 30 minutes</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Pause on Maximized Window</label>
+            <select id="cfgMaxPause">
+              <option value="true">ON (0% CPU while working)</option>
+              <option value="false">OFF</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Pause on Battery</label>
+            <select id="cfgBatPause">
+              <option value="false">OFF (Autoplay on battery)</option>
+              <option value="true">ON</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Multi-Monitor Mode</label>
+            <select id="cfgSpan">
+              <option value="false">Main Monitor</option>
+              <option value="true">Span All Monitors</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    let lastState = null;
+    let selectMode = false;
+    let selectedPaths = new Set();
+
+    async function api(path, payload = null) {
+      const opts = payload ? {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      } : { method: "GET" };
+      const r = await fetch(path, opts);
+      return r.json();
+    }
+
+    document.querySelectorAll(".nav-btn").forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        const tab = btn.dataset.tab;
+        ["library","discover","settings"].forEach(t => {
+          document.getElementById("tab-" + t).style.display = (t === tab) ? "block" : "none";
+        });
+        const titles = { library: "Wallpaper Library", discover: "Moewalls & Wallsflow", settings: "Performance & Settings" };
+        document.getElementById("pageTitle").textContent = titles[tab];
+      };
+    });
+
+    function updateSelectToolbar() {
+      const btn = document.getElementById("selectModeBtn");
+      const allBtn = document.getElementById("selectAllBtn");
+      const delBtn = document.getElementById("deleteSelBtn");
+      const seqBtn = document.getElementById("playSeqBtn");
+      btn.className = selectMode ? "active-pill" : "";
+      btn.textContent = selectMode ? "Done Selecting" : "Select";
+      allBtn.style.display = selectMode ? "inline-block" : "none";
+      delBtn.style.display = selectMode && selectedPaths.size > 0 ? "inline-block" : "none";
+      seqBtn.style.display = selectMode && selectedPaths.size >= 2 ? "inline-block" : "none";
+      delBtn.textContent = `Delete (${selectedPaths.size})`;
+    }
+
+    async function moveItem(idx, delta) {
+      if (!lastState) return;
+      const items = lastState.library.map(x => x.path);
+      const target = idx + delta;
+      if (target < 0 || target >= items.length) return;
+      [items[idx], items[target]] = [items[target], items[idx]];
+      await api("/api/sequence", { sequence: items });
+      refreshState();
+    }
+
+    function renderLibrary() {
+      if (!lastState) return;
+      const q = document.getElementById("searchBox").value.trim().toLowerCase();
+      const grid = document.getElementById("wallGrid");
+      grid.innerHTML = "";
+
+      lastState.library.forEach((item, idx) => {
+        if (q && !item.name.toLowerCase().includes(q)) return;
+        const isChecked = selectedPaths.has(item.path);
+        const card = document.createElement("div");
+        card.className = "wall-card" + (item.active ? " active" : "") + (isChecked ? " checked" : "");
+
+        const isImg = /\.(png|jpe?g|webp|gif)$/i.test(item.name);
+        const mediaHtml = isImg
+          ? `<img class="thumb" src="/media/${encodeURIComponent(item.name)}" />`
+          : `<video class="thumb" src="/media/${encodeURIComponent(item.name)}" muted loop playsinline onmouseover="this.play()" onmouseout="this.pause()"></video>`;
+
+        card.innerHTML = `
+          <div class="card-top-overlay">
+            <span class="seq-badge">#${idx + 1}</span>
+            <div class="card-actions-overlay">
+              <button class="icon-btn up-btn" title="Move Up in Sequence">↑</button>
+              <button class="icon-btn dn-btn" title="Move Down in Sequence">↓</button>
+              <button class="icon-btn del del-btn" title="Delete Wallpaper">✕</button>
+            </div>
+          </div>
+          ${mediaHtml}
+          <div class="card-body">
+            <span class="card-title" title="${item.name}">${item.name}</span>
+            ${item.active ? '<span class="tag">ACTIVE</span>' : ''}
+          </div>
+        `;
+
+        card.querySelector(".up-btn").onclick = (e) => { e.stopPropagation(); moveItem(idx, -1); };
+        card.querySelector(".dn-btn").onclick = (e) => { e.stopPropagation(); moveItem(idx, 1); };
+        card.querySelector(".del-btn").onclick = async (e) => {
+          e.stopPropagation();
+          await api("/api/delete", { path: item.path });
+          selectedPaths.delete(item.path);
+          refreshState();
+        };
+
+        card.onclick = async () => {
+          if (selectMode) {
+            if (selectedPaths.has(item.path)) selectedPaths.delete(item.path);
+            else selectedPaths.add(item.path);
+            updateSelectToolbar();
+            renderLibrary();
+            return;
+          }
+          await api("/api/apply", { path: item.path });
+          refreshState();
+        };
+        grid.appendChild(card);
+      });
+    }
+
+    async function refreshState() {
+      const st = await api("/api/state");
+      lastState = st;
+
+      const pill = document.getElementById("statusPill");
+      pill.textContent = st.pause_reason;
+      pill.className = "status-pill" + (st.pause_reason === "Active" ? "" : " paused");
+      document.getElementById("toggleBtn").textContent = st.manual_pause ? "Resume" : "Pause";
+
+      document.getElementById("qFps").value = String(st.fps);
+      document.getElementById("qDim").value = String(st.dim_pct);
+      document.getElementById("qSpeed").value = String(st.half_speed);
+      document.getElementById("qRotate").value = String(st.rotate_mins);
+      const shuf = document.getElementById("shuffleBtn");
+      shuf.textContent = st.shuffle ? "Shuffle: ON" : "Shuffle: OFF";
+      shuf.className = st.shuffle ? "active-pill" : "";
+
+      document.getElementById("cfgFps").value = String(st.fps);
+      document.getElementById("cfgScale").value = st.scale_mode;
+      document.getElementById("cfgDim").value = String(st.dim_pct);
+      document.getElementById("cfgSpeed").value = String(st.half_speed);
+      document.getElementById("cfgRotate").value = String(st.rotate_mins);
+      document.getElementById("cfgMaxPause").value = String(st.auto_pause);
+      document.getElementById("cfgBatPause").value = String(st.battery_pause);
+      document.getElementById("cfgSpan").value = String(st.span_monitors);
+
+      renderLibrary();
+    }
+
+    document.getElementById("searchBox").oninput = () => renderLibrary();
+    document.getElementById("selectModeBtn").onclick = () => {
+      selectMode = !selectMode;
+      if (!selectMode) selectedPaths.clear();
+      updateSelectToolbar();
+      renderLibrary();
+    };
+    document.getElementById("selectAllBtn").onclick = () => {
+      if (!lastState) return;
+      if (selectedPaths.size === lastState.library.length) selectedPaths.clear();
+      else lastState.library.forEach(i => selectedPaths.add(i.path));
+      updateSelectToolbar();
+      renderLibrary();
+    };
+    document.getElementById("deleteSelBtn").onclick = async () => {
+      if (selectedPaths.size === 0) return;
+      await api("/api/delete", { paths: Array.from(selectedPaths) });
+      selectedPaths.clear();
+      updateSelectToolbar();
+      refreshState();
+    };
+    document.getElementById("playSeqBtn").onclick = async () => {
+      const sel = Array.from(selectedPaths);
+      if (sel.length < 2) return;
+      const rest = lastState.library.map(x => x.path).filter(p => !selectedPaths.has(p));
+      await api("/api/sequence", { sequence: [...sel, ...rest] });
+      await api("/api/apply", { path: sel[0] });
+      if (lastState.rotate_mins === 0) await api("/api/config", { rotate_mins: 5 });
+      selectMode = false;
+      selectedPaths.clear();
+      updateSelectToolbar();
+      refreshState();
+    };
+
+    document.getElementById("addBtn").onclick = async () => { await api("/api/pick", {}); refreshState(); };
+    document.getElementById("folderBtn").onclick = () => api("/api/open-folder", {});
+    document.getElementById("prevBtn").onclick = async () => { await api("/api/prev", {}); refreshState(); };
+    document.getElementById("nextBtn").onclick = async () => { await api("/api/next", {}); refreshState(); };
+    document.getElementById("toggleBtn").onclick = async () => { await api("/api/toggle", {}); refreshState(); };
+    document.getElementById("exitBtn").onclick = () => api("/api/exit", {});
+    document.getElementById("openMoewalls").onclick = () => api("/api/open-site", { url: "https://moewalls.com/" });
+    document.getElementById("openWallsflow").onclick = () => api("/api/open-site", { url: "https://wallsflow.com/" });
+
+    document.getElementById("shuffleBtn").onclick = async () => {
+      if (!lastState) return;
+      await api("/api/config", { shuffle: !lastState.shuffle });
+      refreshState();
+    };
+
+    async function patchQuick(obj) { await api("/api/config", obj); refreshState(); }
+    document.getElementById("qFps").onchange = (e) => patchQuick({ fps: Number(e.target.value) });
+    document.getElementById("qDim").onchange = (e) => patchQuick({ dim_pct: Number(e.target.value) });
+    document.getElementById("qSpeed").onchange = (e) => patchQuick({ half_speed: e.target.value === "true" });
+    document.getElementById("qRotate").onchange = (e) => patchQuick({ rotate_mins: Number(e.target.value) });
+
+    ["cfgFps","cfgScale","cfgDim","cfgSpeed","cfgRotate","cfgMaxPause","cfgBatPause","cfgSpan"].forEach(id => {
+      document.getElementById(id).onchange = () => patchQuick({
+        fps: Number(document.getElementById("cfgFps").value),
+        scale_mode: document.getElementById("cfgScale").value,
+        dim_pct: Number(document.getElementById("cfgDim").value),
+        half_speed: document.getElementById("cfgSpeed").value === "true",
+        rotate_mins: Number(document.getElementById("cfgRotate").value),
+        auto_pause: document.getElementById("cfgMaxPause").value === "true",
+        battery_pause: document.getElementById("cfgBatPause").value === "true",
+        span_monitors: document.getElementById("cfgSpan").value === "true"
+      });
+    });
+
+    refreshState();
+    setInterval(refreshState, 3000);
+  </script>
+</body>
+</html>

@@ -4,10 +4,10 @@
 
 # Vela
 
-**Weightless Rust live video wallpaper engine for Windows 10 & 11.**
+**Weightless Rust live video wallpaper engine & dashboard for Windows and macOS.**
 
 [![Rust](https://img.shields.io/badge/Rust-2021-orange?style=flat-square&logo=rust)](https://www.rust-lang.org/)
-[![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?style=flat-square&logo=windows)](https://www.microsoft.com/windows)
+[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS-Universal-0078D6?style=flat-square)](#install-from-github-releases)
 [![Footprint](https://img.shields.io/badge/RAM-~15%20MB-22d3ee?style=flat-square)](#why-vela)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
@@ -33,6 +33,20 @@ Most live wallpaper apps embed an entire web browser (Chromium/WebView2) and .NE
 | **Binary Size** | 100+ MB | **~525 KB** |
 | **Maximized Window** | Often keeps decoding | **Auto-Pauses (0% CPU)** |
 | **Desktop Right-Click** | Native | **100% Pass-Through (`HTTRANSPARENT`)** |
+
+---
+
+## Install from GitHub Releases
+
+Download the latest release from [**Releases**](https://github.com/reikuro404/vela/releases):
+
+- **macOS (Apple Silicon & Intel)**:
+  1. Install `ffmpeg`: `brew install ffmpeg`
+  2. Download `Vela-macOS-Universal.dmg`, open it, and drag **Vela.app** into **Applications**.
+  3. On first launch, right-click **Vela.app** → **Open** (or run `xattr -cr /Applications/Vela.app`).
+- **Windows 10 / 11 (64-bit)**:
+  1. Install `ffmpeg`: `winget install Gyan.FFmpeg`
+  2. Download `Vela-Windows-x64.zip`, extract, and run `vela.exe`.
 
 ---
 

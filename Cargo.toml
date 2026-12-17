@@ -1,10 +1,17 @@
 [package]
 name = "vela"
-version = "1.0.0"
+version = "2.1.0"
 edition = "2021"
-description = "Weightless Rust live video wallpaper engine for Windows"
+description = "Weightless Rust live video wallpaper engine & dashboard for Windows and macOS"
 
 [dependencies]
+tao = "0.32"
+wry = "0.50"
+rfd = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",
@@ -19,7 +26,12 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
-[build-dependencies]
+[target.'cfg(target_os = "macos")'.dependencies]
+objc = "0.2"
+core-graphics = "0.24"
+softbuffer = "0.4"
+
+[target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"
 
 [profile.release]

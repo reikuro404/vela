@@ -46,31 +46,63 @@ pub struct VelaConfig {
     pub half_speed: bool, // false = 1.0x, true = 0.5x
     pub auto_pause: bool,
     pub battery_pause: bool,
-    pub rotate_mins: u32, // 0 = off, 5, 15, 30
+    pub rotate_mins: u32, // 0 = off, 1, 5, 15, 30
+    pub shuffle: bool,
     pub span_monitors: bool,
+    pub sequence: Vec<String>,
     pub blacklist: Vec<String>,
 }
 
 impl Default for VelaConfig {
     fn default() -> Self {
+        let default_vid = wallpapers_dir().join("wavy-grass.mp4").to_string_lossy().into_owned();
         Self {
-            video_path: r"C:\Users\rdxwa\Pictures\Wallpapers\wavy-grass.mp4".into(),
+            video_path: default_vid,
             fps: 24,
             scale_mode: ScaleMode::Fill,
             dim_pct: 0,
             half_speed: false,
             auto_pause: true,
-            battery_pause: true,
+            battery_pause: false,
             rotate_mins: 0,
+            shuffle: false,
             span_monitors: false,
+            sequence: Vec::new(),
             blacklist: vec!["javaw.exe".into(), "cs2.exe".into(), "valorant.exe".into()],
         }
     }
 }
 
+pub fn wallpapers_dir() -> PathBuf {
+    #[cfg(windows)]
+    let home = env::var("USERPROFILE").unwrap_or_else(|_| ".".into());
+    #[cfg(not(windows))]
+    let home = env::var("HOME").unwrap_or_else(|_| ".".into());
+    let dir = PathBuf::from(home).join("Pictures").join("Wallpapers");
+    let _ = fs::create_dir_all(&dir);
+    dir
+}
+
 pub fn config_path() -> PathBuf {
-    let appdata = env::var("APPDATA").unwrap_or_else(|_| ".".into());
-    PathBuf::from(appdata).join("vela").join("config.txt")
+    #[cfg(windows)]
+    {
+        let appdata = env::var("APPDATA").unwrap_or_else(|_| ".".into());
+        PathBuf::from(appdata).join("vela").join("config.txt")
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let home = env::var("HOME").unwrap_or_else(|_| ".".into());
+        PathBuf::from(home)
+            .join("Library")
+            .join("Application Support")
+            .join("vela")
+            .join("config.txt")
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        let home = env::var("HOME").unwrap_or_else(|_| ".".into());
+        PathBuf::from(home).join(".config").join("vela").join("config.txt")
+    }
 }
 
 pub fn load_config() -> VelaConfig {
@@ -95,7 +127,15 @@ pub fn load_config() -> VelaConfig {
             "auto_pause" => cfg.auto_pause = val != "false",
             "battery_pause" => cfg.battery_pause = val != "false",
             "rotate_mins" => cfg.rotate_mins = val.parse().unwrap_or(0),
+            "shuffle" => cfg.shuffle = val == "true",
             "span_monitors" => cfg.span_monitors = val == "true",
+            "sequence" => {
+                cfg.sequence = val
+                    .split('|')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
             "blacklist" => {
                 cfg.blacklist = val
                     .split(',')
@@ -115,7 +155,7 @@ pub fn save_config(cfg: &VelaConfig) {
         let _ = fs::create_dir_all(parent);
     }
     let body = format!(
-        "video_path={}\nfps={}\nscale_mode={}\ndim_pct={}\nhalf_speed={}\nauto_pause={}\nbattery_pause={}\nrotate_mins={}\nspan_monitors={}\nblacklist={}\n",
+        "video_path={}\nfps={}\nscale_mode={}\ndim_pct={}\nhalf_speed={}\nauto_pause={}\nbattery_pause={}\nrotate_mins={}\nshuffle={}\nspan_monitors={}\nsequence={}\nblacklist={}\n",
         cfg.video_path,
         cfg.fps,
         cfg.scale_mode.as_str(),
@@ -124,7 +164,9 @@ pub fn save_config(cfg: &VelaConfig) {
         cfg.auto_pause,
         cfg.battery_pause,
         cfg.rotate_mins,
+        cfg.shuffle,
         cfg.span_monitors,
+        cfg.sequence.join("|"),
         cfg.blacklist.join(","),
     );
     let _ = fs::write(p, body);

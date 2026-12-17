@@ -1,0 +1,105 @@
+name: Release Vela (Windows + macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build Windows Release
+        run: cargo build --release
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/Vela | Out-Null
+          Copy-Item target/release/vela.exe dist/Vela/vela.exe
+          Copy-Item brand/vela.ico dist/Vela/vela.ico
+          Compress-Archive -Path dist/Vela/* -DestinationPath Vela-Windows-x64.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vela-Windows-x64.zip
+          path: Vela-Windows-x64.zip
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - name: Build Universal macOS Binary
+        run: |
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
+          mkdir -p target/universal
+          lipo -create \
+            target/aarch64-apple-darwin/release/vela \
+            target/x86_64-apple-darwin/release/vela \
+            -output target/universal/vela
+      - name: Create Vela.app and DMG
+        run: |
+          APP="Vela.app"
+          mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+          cp target/universal/vela "$APP/Contents/MacOS/vela"
+          chmod +x "$APP/Contents/MacOS/vela"
+
+          # Convert brand/vela-icon.png -> Vela.icns
+          mkdir -p Vela.iconset
+          sips -z 16 16     brand/vela-icon.png --out Vela.iconset/icon_16x16.png
+          sips -z 32 32     brand/vela-icon.png --out Vela.iconset/icon_16x16@2x.png
+          sips -z 32 32     brand/vela-icon.png --out Vela.iconset/icon_32x32.png
+          sips -z 64 64     brand/vela-icon.png --out Vela.iconset/icon_32x32@2x.png
+          sips -z 128 128   brand/vela-icon.png --out Vela.iconset/icon_128x128.png
+          sips -z 256 256   brand/vela-icon.png --out Vela.iconset/icon_128x128@2x.png
+          sips -z 256 256   brand/vela-icon.png --out Vela.iconset/icon_256x256.png
+          sips -z 512 512   brand/vela-icon.png --out Vela.iconset/icon_256x256@2x.png
+          iconutil -c icns Vela.iconset -o "$APP/Contents/Resources/vela.icns"
+
+          cat > "$APP/Contents/Info.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Vela</string>
+            <key>CFBundleDisplayName</key><string>Vela</string>
+            <key>CFBundleIdentifier</key><string>com.reikuro404.vela</string>
+            <key>CFBundleVersion</key><string>2.1.0</string>
+            <key>CFBundleShortVersionString</key><string>2.1.0</string>
+            <key>CFBundleExecutable</key><string>vela</string>
+            <key>CFBundleIconFile</key><string>vela</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          EOF
+
+          mkdir -p dmg_stage
+          cp -R "$APP" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "Vela" -srcfolder dmg_stage -ov -format UDZO Vela-macOS-Universal.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vela-macOS-Universal.dmg
+          path: Vela-macOS-Universal.dmg
+
+  publish-release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            Vela-Windows-x64.zip/Vela-Windows-x64.zip
+            Vela-macOS-Universal.dmg/Vela-macOS-Universal.dmg
