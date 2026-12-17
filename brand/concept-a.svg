@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept A: Kino - Interlocking kinetic aperture brackets -->
+  <path fill="#000000" d="M40 40h104v32H72v72H40V40z"/>
+  <path fill="#000000" d="M216 216H112v-32h72v-72h32v104z"/>
+  <path fill="#000000" d="M100 96l68 32-68 32V96z"/>
+</svg>

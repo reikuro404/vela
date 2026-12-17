@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --ground: #090b10;
+        --surface: #121722;
+        --surface2: #182030;
+        --border: #28354d;
+        --ink: #f8fafc;
+        --muted: #94a3b8;
+        --cyan: #22d3ee;
+        --coral: #fb923c;
+        --green: #34d399;
+        --font-display: "Segoe UI", system-ui, -apple-system, sans-serif;
+        --font-mono: "Consolas", monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: var(--font-display);
+      }
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        background: var(--ground);
+      }
+      /* Animated cyber grid & ambient orbs */
+      #bg-grid {
+        position: absolute;
+        inset: -80px;
+        background-image:
+          linear-gradient(rgba(34, 211, 238, 0.06) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(34, 211, 238, 0.06) 1px, transparent 1px);
+        background-size: 80px 80px;
+      }
+      #orb-cyan {
+        position: absolute;
+        width: 760px;
+        height: 760px;
+        border-radius: 50%;
+        left: -120px;
+        top: -160px;
+        background: radial-gradient(circle, rgba(34, 211, 238, 0.22) 0%, transparent 65%);
+      }
+      #orb-coral {
+        position: absolute;
+        width: 780px;
+        height: 780px;
+        border-radius: 50%;
+        right: -140px;
+        bottom: -180px;
+        background: radial-gradient(circle, rgba(251, 146, 60, 0.18) 0%, transparent 65%);
+      }
+      .scene {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 110px;
+      }
+      .center-col {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 28px;
+      }
+      .pill {
+        font-family: var(--font-mono);
+        font-size: 28px;
+        letter-spacing: 0.18em;
+        color: var(--cyan);
+        background: rgba(34, 211, 238, 0.1);
+        border: 1px solid rgba(34, 211, 238, 0.35);
+        padding: 12px 28px;
+        border-radius: 999px;
+      }
+      .hero-title {
+        font-size: 98px;
+        font-weight: 800;
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+        max-width: 1440px;
+      }
+      .coral { color: var(--coral); }
+      .cyan { color: var(--cyan); }
+      .green { color: var(--green); }
+      .sub-copy {
+        font-size: 36px;
+        color: var(--muted);
+        max-width: 1020px;
+        line-height: 1.4;
+      }
+      .icon-card {
+        width: 280px;
+        height: 280px;
+        border-radius: 60px;
+        overflow: hidden;
+        border: 2px solid var(--border);
+        box-shadow: 0 36px 96px rgba(0, 0, 0, 0.8);
+      }
+      .icon-card img { width: 100%; height: 100%; display: block; object-fit: cover; }
+
+      /* Scene 2: RAM Race */
+      .race-wrap {
+        width: 100%;
+        max-width: 1380px;
+        display: flex;
+        flex-direction: column;
+        gap: 44px;
+      }
+      .race-row {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        padding: 36px 44px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+      .race-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .race-name { font-size: 38px; font-weight: 700; }
+      .race-num { font-family: var(--font-mono); font-size: 46px; font-weight: 800; }
+      .bar-track {
+        width: 100%;
+        height: 26px;
+        border-radius: 13px;
+        background: #0c1018;
+        overflow: hidden;
+      }
+      .bar-fill-heavy {
+        width: 92%;
+        height: 100%;
+        background: linear-gradient(90deg, #fb923c, #f43f5e);
+        transform-origin: left center;
+      }
+      .bar-fill-vela {
+        width: 8%;
+        height: 100%;
+        background: linear-gradient(90deg, #22d3ee, #34d399);
+        transform-origin: left center;
+      }
+
+      /* Scene 3: Auto-Pause Desktop Simulation */
+      .sim-stage {
+        width: 100%;
+        max-width: 1460px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 64px;
+      }
+      .desktop-frame {
+        width: 820px;
+        height: 500px;
+        border-radius: 26px;
+        border: 2px solid var(--border);
+        background: linear-gradient(135deg, #10192b 0%, #0b111c 100%);
+        position: relative;
+        overflow: hidden;
+        padding: 32px;
+      }
+      .app-window {
+        position: absolute;
+        left: 160px;
+        top: 110px;
+        width: 500px;
+        height: 280px;
+        border-radius: 18px;
+        background: var(--surface2);
+        border: 1px solid var(--cyan);
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+      }
+      .win-bar {
+        display: flex;
+        justify-content: space-between;
+        font-family: var(--font-mono);
+        font-size: 28px;
+        color: var(--cyan);
+      }
+      .cpu-badge {
+        font-family: var(--font-mono);
+        font-size: 54px;
+        font-weight: 800;
+        color: var(--green);
+      }
+      .gui-card {
+        width: 540px;
+        background: #121722;
+        border: 1px solid var(--border);
+        border-radius: 26px;
+        padding: 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        box-shadow: 0 32px 80px rgba(0, 0, 0, 0.75);
+      }
+      .gui-row {
+        padding: 18px 22px;
+        border-radius: 14px;
+        background: #192131;
+        font-size: 28px;
+        display: flex;
+        justify-content: space-between;
+      }
+      .gui-row.hi {
+        border: 1px solid var(--cyan);
+        color: var(--cyan);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="18"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="bg-grid" class="clip" data-start="0" data-duration="18" data-track-index="0"></div>
+      <div id="orb-cyan" class="clip" data-start="0" data-duration="18" data-track-index="0"></div>
+      <div id="orb-coral" class="clip" data-start="0" data-duration="18" data-track-index="0"></div>
+
+      <!-- Scene 1: Kinetic Hook (0 -> 3.5s) -->
+      <section id="scene1" class="scene clip" data-start="0" data-duration="3.5" data-track-index="1">
+        <div id="s1-wrap" class="center-col">
+          <div id="s1-pill" class="pill">LIVE WALLPAPER WITHOUT THE BLOAT</div>
+          <h1 id="s1-title" class="hero-title">
+            Stop burning <span class="coral">300 MB</span> just to loop a video.
+          </h1>
+          <p id="s1-sub" class="sub-copy">Meet the native Rust engine built for speed.</p>
+        </div>
+      </section>
+
+      <!-- Scene 2: RAM Race Comparison (3.5 -> 8.5s) -->
+      <section id="scene2" class="scene clip" data-start="3.5" data-duration="5" data-track-index="1">
+        <div id="s2-wrap" class="race-wrap">
+          <h2 class="hero-title" style="font-size: 72px;">Memory Footprint</h2>
+          <div id="race-heavy" class="race-row">
+            <div class="race-top">
+              <span class="race-name">Browser-Embedded Wallpaper Apps</span>
+              <span class="race-num coral">~312 MB RAM</span>
+            </div>
+            <div class="bar-track"><div id="bar-heavy" class="bar-fill-heavy"></div></div>
+          </div>
+          <div id="race-vela" class="race-row" style="border-color: #22d3ee;">
+            <div class="race-top">
+              <span class="race-name">Vela (Native Rust + Win32)</span>
+              <span class="race-num cyan">12.8 MB RAM</span>
+            </div>
+            <div class="bar-track"><div id="bar-vela" class="bar-fill-vela"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 3: Auto-Pause Simulation + Vela GUI (8.5 -> 14.0s) -->
+      <section id="scene3" class="scene clip" data-start="8.5" data-duration="5.5" data-track-index="1">
+        <div id="s3-wrap" class="sim-stage">
+          <div class="desktop-frame">
+            <div class="pill" style="display:inline-block; font-size:28px;">DESKTOP WORKSPACE</div>
+            <div id="sim-win" class="app-window">
+              <div class="win-bar">
+                <span>MAXIMIZED WINDOW</span>
+                <span>AUTO-PAUSE: ON</span>
+              </div>
+              <div class="cpu-badge">0% CPU IDLE</div>
+            </div>
+          </div>
+          <div id="s3-gui" class="gui-card">
+            <div style="display:flex; align-items:center; gap:18px; margin-bottom:6px;">
+              <img src="assets/vela-icon.png" alt="Vela icon" style="width:58px; height:58px; border-radius:14px;" />
+              <span style="font-size:34px; font-weight:800;">Vela Controls</span>
+            </div>
+            <div class="gui-row hi"><span>Choose Video...</span><span>MP4 / MKV</span></div>
+            <div class="gui-row"><span>Frame Rate</span><span>15 / 24 / 30 FPS</span></div>
+            <div class="gui-row"><span>Desktop Clicks</span><span class="green">Pass-Through</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: Brand Finale (14.0 -> 18.0s) -->
+      <section id="scene4" class="scene clip" data-start="14" data-duration="4" data-track-index="1">
+        <div id="s4-wrap" class="center-col">
+          <div id="s4-icon" class="icon-card">
+            <img src="assets/vela-icon.png" alt="Vela metallic icon" />
+          </div>
+          <h2 id="s4-title" class="hero-title"><span class="cyan">Vela</span>. Weightless motion.</h2>
+          <p class="pill">466 KB BINARY · RUST + WIN32 · WINDOWS 10 / 11</p>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+
+      // Continuous subtle ambient motion across full 18s
+      tl.to("#bg-grid", { x: 40, y: 40, duration: 18, ease: "none" }, 0);
+      tl.to("#orb-cyan", { x: 180, y: 120, duration: 18, ease: "sine.inOut" }, 0);
+      tl.to("#orb-coral", { x: -160, y: -110, duration: 18, ease: "sine.inOut" }, 0);
+
+      // Scene 1 (0 -> 3.5)
+      tl.fromTo("#s1-pill", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+      tl.fromTo("#s1-title", { opacity: 0, y: 44 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 0.2);
+      tl.fromTo("#s1-sub", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.5);
+      tl.to("#s1-wrap", { opacity: 0, y: -30, duration: 0.3, ease: "power2.in" }, 3.15);
+
+      // Scene 2 (3.5 -> 8.5)
+      tl.fromTo("#s2-wrap", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 3.55);
+      tl.fromTo("#bar-heavy", { scaleX: 0 }, { scaleX: 1, duration: 1.1, ease: "power3.out" }, 4.0);
+      tl.fromTo("#bar-vela", { scaleX: 0 }, { scaleX: 1, duration: 0.6, ease: "power3.out" }, 4.6);
+      tl.to("#s2-wrap", { opacity: 0, y: -24, duration: 0.3, ease: "power2.in" }, 8.15);
+
+      // Scene 3 (8.5 -> 14.0)
+      tl.fromTo("#s3-wrap", { opacity: 0 }, { opacity: 1, duration: 0.35 }, 8.55);
+      tl.fromTo("#sim-win", { scale: 0.65, opacity: 0.6 }, { scale: 1.18, opacity: 1, duration: 1.2, ease: "power3.inOut" }, 9.2);
+      tl.fromTo("#s3-gui", { opacity: 0, x: 60 }, { opacity: 1, x: 0, duration: 0.6, ease: "power3.out" }, 8.9);
+      tl.to("#s3-wrap", { opacity: 0, duration: 0.3, ease: "power2.in" }, 13.65);
+
+      // Scene 4 (14.0 -> 18.0)
+      tl.fromTo("#s4-icon", { opacity: 0, scale: 0.84, y: 24 }, { opacity: 1, scale: 1, y: 0, duration: 0.6, ease: "back.out(1.4)" }, 14.05);
+      tl.fromTo("#s4-title", { opacity: 0, y: 28 }, { opacity: 1, y: 0, duration: 0.5, ease: "power3.out" }, 14.35);
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

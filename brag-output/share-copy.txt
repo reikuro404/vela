@@ -1,0 +1,1 @@
+Built Vela: a 466 KB Rust live video wallpaper engine for Windows that runs in ~12 MB RAM and auto-pauses to 0% CPU whenever you maximize a window.

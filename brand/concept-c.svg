@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Concept C: Mote - Three-tier kinetic motion bars in a sharp angled monolith -->
+  <path fill="#000000" d="M44 52h168l-24 36H44V52z"/>
+  <path fill="#000000" d="M68 110h144l-24 36H68v-36z"/>
+  <path fill="#000000" d="M44 168h144l-24 36H44v-36z"/>
+</svg>

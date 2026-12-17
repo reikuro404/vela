@@ -1,0 +1,15 @@
+# Rust build outputs
+/target/
+**/*.rs.bk
+*.pdb
+*.exe
+
+# Node / Hyperframes build & cache
+**/node_modules/
+**/.hyperframes/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
