@@ -292,6 +292,7 @@ pub fn start_render_thread(state: Arc<SharedState>) {
             }
         };
 
+        let mut cfg = state.cfg.lock().unwrap().clone();
         let mut frame_bytes = (screen_w as usize) * (screen_h as usize) * 4;
         PAINT_BUF = Some(Mutex::new(PaintData {
             width: screen_w,
@@ -345,7 +346,6 @@ pub fn start_render_thread(state: Arc<SharedState>) {
         SetWindowPos(hwnd, HWND_BOTTOM, vx, vy, screen_w, screen_h, SWP_NOACTIVATE);
         ShowWindow(hwnd, SW_SHOW);
 
-        let mut cfg = state.cfg.lock().unwrap().clone();
         let mut use_hw = true;
         let mut child: Option<Child> = spawn_ffmpeg(&cfg, screen_w, screen_h, use_hw).ok();
         let mut paused = false;

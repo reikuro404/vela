@@ -37,6 +37,93 @@ impl ScaleMode {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarAlign {
+    Center,
+    Left,
+    Right,
+}
+
+impl TaskbarAlign {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskbarAlign::Center => "Center",
+            TaskbarAlign::Left => "Left",
+            TaskbarAlign::Right => "Right",
+        }
+    }
+    pub fn from_str(s: &str) -> Self {
+        match s.trim() {
+            "Left" => TaskbarAlign::Left,
+            "Right" => TaskbarAlign::Right,
+            _ => TaskbarAlign::Center,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarEasing {
+    None,
+    Linear,
+    Cubic,
+    Sine,
+    Quint,
+    Back,
+    Bounce,
+    Elastic,
+    Expo,
+}
+
+impl TaskbarEasing {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskbarEasing::None => "None",
+            TaskbarEasing::Linear => "Linear",
+            TaskbarEasing::Cubic => "Cubic",
+            TaskbarEasing::Sine => "Sine",
+            TaskbarEasing::Quint => "Quint",
+            TaskbarEasing::Back => "Back",
+            TaskbarEasing::Bounce => "Bounce",
+            TaskbarEasing::Elastic => "Elastic",
+            TaskbarEasing::Expo => "Expo",
+        }
+    }
+    pub fn from_str(s: &str) -> Self {
+        match s.trim() {
+            "None" => TaskbarEasing::None,
+            "Linear" => TaskbarEasing::Linear,
+            "Sine" => TaskbarEasing::Sine,
+            "Quint" => TaskbarEasing::Quint,
+            "Back" => TaskbarEasing::Back,
+            "Bounce" => TaskbarEasing::Bounce,
+            "Elastic" => TaskbarEasing::Elastic,
+            "Expo" => TaskbarEasing::Expo,
+            _ => TaskbarEasing::Cubic,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TaskbarStyle {
+    Default,
+    Transparent,
+}
+
+impl TaskbarStyle {
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            TaskbarStyle::Default => "Default",
+            TaskbarStyle::Transparent => "Transparent",
+        }
+    }
+    pub fn from_str(s: &str) -> Self {
+        match s.trim() {
+            "Default" => TaskbarStyle::Default,
+            _ => TaskbarStyle::Transparent,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct VelaConfig {
     pub video_path: String,
@@ -51,6 +138,19 @@ pub struct VelaConfig {
     pub span_monitors: bool,
     pub sequence: Vec<String>,
     pub blacklist: Vec<String>,
+    pub tb_enabled: bool,
+    pub tb_align: TaskbarAlign,
+    pub tb_center_primary: bool,
+    pub tb_center_secondary: bool,
+    pub tb_center_screen: bool,
+    pub tb_offset_x: i32,
+    pub tb_animation: TaskbarEasing,
+    pub tb_anim_ms: u32,
+    pub tb_style: TaskbarStyle,
+    pub tb_color: String,
+    pub tb_opacity: u8,
+    pub tb_revert_on_exit: bool,
+    pub tb_revert_on_max: bool,
 }
 
 impl Default for VelaConfig {
@@ -69,6 +169,19 @@ impl Default for VelaConfig {
             span_monitors: false,
             sequence: Vec::new(),
             blacklist: vec!["javaw.exe".into(), "cs2.exe".into(), "valorant.exe".into()],
+            tb_enabled: true,
+            tb_align: TaskbarAlign::Center,
+            tb_center_primary: true,
+            tb_center_secondary: true,
+            tb_center_screen: true,
+            tb_offset_x: 0,
+            tb_animation: TaskbarEasing::Cubic,
+            tb_anim_ms: 300,
+            tb_style: TaskbarStyle::Transparent,
+            tb_color: "#0b0e14".into(),
+            tb_opacity: 60,
+            tb_revert_on_exit: true,
+            tb_revert_on_max: false,
         }
     }
 }
@@ -143,6 +256,19 @@ pub fn load_config() -> VelaConfig {
                     .filter(|s| !s.is_empty())
                     .collect();
             }
+            "tb_enabled" => cfg.tb_enabled = val != "false",
+            "tb_align" => cfg.tb_align = TaskbarAlign::from_str(val),
+            "tb_center_primary" => cfg.tb_center_primary = val != "false",
+            "tb_center_secondary" => cfg.tb_center_secondary = val != "false",
+            "tb_center_screen" => cfg.tb_center_screen = val != "false",
+            "tb_offset_x" => cfg.tb_offset_x = val.parse().unwrap_or(0).clamp(-500, 500),
+            "tb_animation" => cfg.tb_animation = TaskbarEasing::from_str(val),
+            "tb_anim_ms" => cfg.tb_anim_ms = val.parse().unwrap_or(300).min(2000),
+            "tb_style" => cfg.tb_style = TaskbarStyle::from_str(val),
+            "tb_color" if !val.is_empty() => cfg.tb_color = val.to_string(),
+            "tb_opacity" => cfg.tb_opacity = val.parse().unwrap_or(60).min(100),
+            "tb_revert_on_exit" => cfg.tb_revert_on_exit = val != "false",
+            "tb_revert_on_max" => cfg.tb_revert_on_max = val == "true",
             _ => {}
         }
     }
@@ -155,7 +281,7 @@ pub fn save_config(cfg: &VelaConfig) {
         let _ = fs::create_dir_all(parent);
     }
     let body = format!(
-        "video_path={}\nfps={}\nscale_mode={}\ndim_pct={}\nhalf_speed={}\nauto_pause={}\nbattery_pause={}\nrotate_mins={}\nshuffle={}\nspan_monitors={}\nsequence={}\nblacklist={}\n",
+        "video_path={}\nfps={}\nscale_mode={}\ndim_pct={}\nhalf_speed={}\nauto_pause={}\nbattery_pause={}\nrotate_mins={}\nshuffle={}\nspan_monitors={}\nsequence={}\nblacklist={}\ntb_enabled={}\ntb_align={}\ntb_center_primary={}\ntb_center_secondary={}\ntb_center_screen={}\ntb_offset_x={}\ntb_animation={}\ntb_anim_ms={}\ntb_style={}\ntb_color={}\ntb_opacity={}\ntb_revert_on_exit={}\ntb_revert_on_max={}\n",
         cfg.video_path,
         cfg.fps,
         cfg.scale_mode.as_str(),
@@ -168,6 +294,19 @@ pub fn save_config(cfg: &VelaConfig) {
         cfg.span_monitors,
         cfg.sequence.join("|"),
         cfg.blacklist.join(","),
+        cfg.tb_enabled,
+        cfg.tb_align.as_str(),
+        cfg.tb_center_primary,
+        cfg.tb_center_secondary,
+        cfg.tb_center_screen,
+        cfg.tb_offset_x,
+        cfg.tb_animation.as_str(),
+        cfg.tb_anim_ms,
+        cfg.tb_style.as_str(),
+        cfg.tb_color,
+        cfg.tb_opacity,
+        cfg.tb_revert_on_exit,
+        cfg.tb_revert_on_max,
     );
     let _ = fs::write(p, body);
 }

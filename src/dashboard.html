@@ -312,6 +312,7 @@
       </div>
     </div>
     <button class="nav-btn active" data-tab="library">Library & Sequence</button>
+    <button class="nav-btn" data-tab="taskbar">TaskbarX</button>
     <button class="nav-btn" data-tab="discover">Moewalls & Wallsflow</button>
     <button class="nav-btn" data-tab="settings">Performance & Settings</button>
 
@@ -363,19 +364,118 @@
         <div id="wallGrid" class="grid"></div>
       </div>
 
-      <div id="tab-discover" style="display:none">
-        <div class="portal-box">
-          <h3>Direct Moewalls & Wallsflow Integration</h3>
-          <p>
-            Click either portal below to open it inside Vela's built-in browser.
-            Whenever you click <strong>Download</strong> on any live wallpaper (.mp4 / .webm / .gif),
-            Vela automatically saves it to your Library and sets it as your live desktop wallpaper!
+      <div id="tab-taskbar" style="display:none">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; max-width:920px; flex-wrap:wrap; gap:10px;">
+          <p style="font-size:13px; color:var(--muted);">
+            Center Windows taskbar icons with smooth easing animations and custom transparency/blur styles. Automatically applies on Vela startup.
           </p>
-          <div style="display:flex; gap:12px; flex-wrap:wrap; margin-top:6px;">
-            <button id="openMoewalls" class="primary">Browse Moewalls.com</button>
-            <button id="openWallsflow" class="primary" style="background:#fb923c; border-color:#fb923c;">Browse Wallsflow.com</button>
+          <button id="tbRecenterBtn" class="primary">Re-center Now</button>
+        </div>
+        <div class="settings-grid">
+          <div class="setting-card">
+            <label>TaskbarX Engine</label>
+            <select id="tbEnabled">
+              <option value="true">ON (Align on Startup)</option>
+              <option value="false">OFF (Windows Default)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Icon Alignment</label>
+            <select id="tbAlign">
+              <option value="Center">Center (Middle)</option>
+              <option value="Left">Left</option>
+              <option value="Right">Right</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Center Relative To</label>
+            <select id="tbCenterScreen">
+              <option value="true">Screen Center (True Middle)</option>
+              <option value="false">Available Taskbar Space</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Horizontal Offset: <span id="tbOffsetVal" style="color:var(--cyan)">0px</span></label>
+            <input id="tbOffset" type="range" min="-200" max="200" step="2" value="0" style="accent-color:var(--cyan);" />
+          </div>
+          <div class="setting-card">
+            <label>Animation Easing</label>
+            <select id="tbAnimation">
+              <option value="Cubic">Cubic (Smooth)</option>
+              <option value="Sine">Sine</option>
+              <option value="Quint">Quint</option>
+              <option value="Back">Back (Overshoot)</option>
+              <option value="Bounce">Bounce</option>
+              <option value="Elastic">Elastic</option>
+              <option value="Expo">Expo</option>
+              <option value="Linear">Linear</option>
+              <option value="None">None (Instant)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Animation Speed</label>
+            <select id="tbAnimMs">
+              <option value="0">Instant (0 ms)</option>
+              <option value="150">Fast (150 ms)</option>
+              <option value="300">Smooth (300 ms)</option>
+              <option value="500">Relaxed (500 ms)</option>
+              <option value="750">Slow (750 ms)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Taskbar Style</label>
+            <select id="tbStyle">
+              <option value="Transparent">Complete Transparent</option>
+              <option value="Default">Default (Windows)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Primary Taskbar</label>
+            <select id="tbPrimary">
+              <option value="true">Center Primary Taskbar</option>
+              <option value="false">Ignore Primary</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Secondary Taskbars</label>
+            <select id="tbSecondary">
+              <option value="true">Center Secondary Taskbars</option>
+              <option value="false">Ignore Secondary</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Revert on Maximized Window</label>
+            <select id="tbRevertMax">
+              <option value="false">OFF (Keep Centered & Styled)</option>
+              <option value="true">ON (Revert When Maximized)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Revert Taskbar on Exit</label>
+            <select id="tbRevertExit">
+              <option value="true">ON (Restore on Exit)</option>
+              <option value="false">OFF (Keep Changes)</option>
+            </select>
+          </div>
+          <div class="setting-card">
+            <label>Run Vela at Windows Startup</label>
+            <select id="cfgStartup">
+              <option value="false">OFF</option>
+              <option value="true">ON (Start Minimized with Windows)</option>
+            </select>
           </div>
         </div>
+      </div>
+
+      <div id="tab-discover" style="display:none">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button id="openMoewalls" class="primary">Moewalls.com</button>
+            <button id="openWallsflow" class="primary" style="background:#fb923c; border-color:#fb923c;">Wallsflow.com</button>
+          </div>
+          <span class="pill" style="font-size:12px;">Click <strong>Download</strong> on any wallpaper to auto-save &amp; apply</span>
+        </div>
+        <div id="portalHost" style="width:100%; height:calc(100vh - 185px); min-height:420px; border:1px solid var(--border); border-radius:12px; background:var(--panel); overflow:hidden;"></div>
       </div>
 
       <div id="tab-settings" style="display:none">
@@ -463,17 +563,52 @@
       return r.json();
     }
 
+    let activeTab = "library";
+    let portalLoaded = false;
+    function syncPortalBounds(visible) {
+      const host = document.getElementById("portalHost");
+      if (!visible || !host) {
+        api("/api/portal/bounds", { visible: false });
+        return;
+      }
+      const r = host.getBoundingClientRect();
+      if (r.width > 10 && r.height > 10) {
+        api("/api/portal/bounds", {
+          x: r.left,
+          y: r.top,
+          width: r.width,
+          height: r.height,
+          visible: true,
+        });
+      }
+    }
+
     document.querySelectorAll(".nav-btn").forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         const tab = btn.dataset.tab;
-        ["library","discover","settings"].forEach(t => {
+        activeTab = tab;
+        ["library","taskbar","discover","settings"].forEach(t => {
           document.getElementById("tab-" + t).style.display = (t === tab) ? "block" : "none";
         });
-        const titles = { library: "Wallpaper Library", discover: "Moewalls & Wallsflow", settings: "Performance & Settings" };
+        const titles = { library: "Wallpaper Library", taskbar: "TaskbarX — Alignment & Style", discover: "Moewalls & Wallsflow", settings: "Performance & Settings" };
         document.getElementById("pageTitle").textContent = titles[tab];
+        if (tab === "discover") {
+          requestAnimationFrame(() => {
+            syncPortalBounds(true);
+            if (!portalLoaded) {
+              portalLoaded = true;
+              api("/api/open-site", { url: "https://moewalls.com/" });
+            }
+          });
+        } else {
+          syncPortalBounds(false);
+        }
       };
+    });
+    window.addEventListener("resize", () => {
+      if (activeTab === "discover") syncPortalBounds(true);
     });
 
     function updateSelectToolbar() {
@@ -582,6 +717,20 @@
       document.getElementById("cfgBatPause").value = String(st.battery_pause);
       document.getElementById("cfgSpan").value = String(st.span_monitors);
 
+      document.getElementById("tbEnabled").value = String(st.tb_enabled);
+      document.getElementById("tbAlign").value = st.tb_align;
+      document.getElementById("tbCenterScreen").value = String(st.tb_center_screen);
+      document.getElementById("tbOffset").value = String(st.tb_offset_x);
+      document.getElementById("tbOffsetVal").textContent = st.tb_offset_x + "px";
+      document.getElementById("tbAnimation").value = st.tb_animation;
+      document.getElementById("tbAnimMs").value = String(st.tb_anim_ms);
+      document.getElementById("tbStyle").value = st.tb_style;
+      document.getElementById("tbPrimary").value = String(st.tb_center_primary);
+      document.getElementById("tbSecondary").value = String(st.tb_center_secondary);
+      document.getElementById("tbRevertMax").value = String(st.tb_revert_on_max);
+      document.getElementById("tbRevertExit").value = String(st.tb_revert_on_exit);
+      document.getElementById("cfgStartup").value = String(st.start_with_windows);
+
       renderLibrary();
     }
 
@@ -625,8 +774,16 @@
     document.getElementById("nextBtn").onclick = async () => { await api("/api/next", {}); refreshState(); };
     document.getElementById("toggleBtn").onclick = async () => { await api("/api/toggle", {}); refreshState(); };
     document.getElementById("exitBtn").onclick = () => api("/api/exit", {});
-    document.getElementById("openMoewalls").onclick = () => api("/api/open-site", { url: "https://moewalls.com/" });
-    document.getElementById("openWallsflow").onclick = () => api("/api/open-site", { url: "https://wallsflow.com/" });
+    document.getElementById("openMoewalls").onclick = () => {
+      portalLoaded = true;
+      syncPortalBounds(true);
+      api("/api/open-site", { url: "https://moewalls.com/" });
+    };
+    document.getElementById("openWallsflow").onclick = () => {
+      portalLoaded = true;
+      syncPortalBounds(true);
+      api("/api/open-site", { url: "https://wallsflow.com/" });
+    };
 
     document.getElementById("shuffleBtn").onclick = async () => {
       if (!lastState) return;
@@ -652,6 +809,32 @@
         span_monitors: document.getElementById("cfgSpan").value === "true"
       });
     });
+
+    function patchTaskbar() {
+      patchQuick({
+        tb_enabled: document.getElementById("tbEnabled").value === "true",
+        tb_align: document.getElementById("tbAlign").value,
+        tb_center_screen: document.getElementById("tbCenterScreen").value === "true",
+        tb_offset_x: Number(document.getElementById("tbOffset").value),
+        tb_animation: document.getElementById("tbAnimation").value,
+        tb_anim_ms: Number(document.getElementById("tbAnimMs").value),
+        tb_style: document.getElementById("tbStyle").value,
+        tb_center_primary: document.getElementById("tbPrimary").value === "true",
+        tb_center_secondary: document.getElementById("tbSecondary").value === "true",
+        tb_revert_on_max: document.getElementById("tbRevertMax").value === "true",
+        tb_revert_on_exit: document.getElementById("tbRevertExit").value === "true",
+        start_with_windows: document.getElementById("cfgStartup").value === "true"
+      });
+    }
+
+    ["tbEnabled","tbAlign","tbCenterScreen","tbAnimation","tbAnimMs","tbStyle","tbPrimary","tbSecondary","tbRevertMax","tbRevertExit","cfgStartup"].forEach(id => {
+      document.getElementById(id).onchange = patchTaskbar;
+    });
+    document.getElementById("tbOffset").oninput = (e) => {
+      document.getElementById("tbOffsetVal").textContent = e.target.value + "px";
+    };
+    document.getElementById("tbOffset").onchange = patchTaskbar;
+    document.getElementById("tbRecenterBtn").onclick = () => api("/api/taskbar/recenter", {});
 
     refreshState();
     setInterval(refreshState, 3000);

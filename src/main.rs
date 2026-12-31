@@ -6,6 +6,8 @@ mod engine;
 #[cfg(target_os = "macos")]
 #[path = "engine_mac.rs"]
 mod engine;
+#[cfg(windows)]
+mod taskbar;
 
 use serde::{Deserialize, Serialize};
 use std::env;
@@ -20,19 +22,44 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
-    window::{Icon, WindowBuilder, WindowId},
+    window::{Icon, WindowBuilder},
 };
 #[cfg(windows)]
-use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_SHOW};
+use tao::platform::windows::WindowExtWindows;
+#[cfg(windows)]
+use windows_sys::Win32::Foundation::HWND;
+#[cfg(windows)]
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, IsIconic, SetForegroundWindow, ShowWindow, SW_HIDE, SW_RESTORE, SW_SHOW,
+};
 use wry::WebViewBuilder;
 
-use config::{is_supported_media, load_config, save_config, wallpapers_dir, ScaleMode};
+use config::{
+    is_supported_media, load_config, save_config, wallpapers_dir, ScaleMode, TaskbarAlign,
+    TaskbarEasing, TaskbarStyle,
+};
 use engine::{advance_playlist, ordered_playlist, start_render_thread, step_playlist, SharedState};
 
 enum UserEvent {
     ShowDashboard,
     OpenPortal(String),
+    PortalBounds {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        visible: bool,
+    },
     ExitApp,
+}
+
+#[derive(Deserialize)]
+struct PortalBoundsPatch {
+    x: Option<f64>,
+    y: Option<f64>,
+    width: Option<f64>,
+    height: Option<f64>,
+    visible: bool,
 }
 
 #[derive(Serialize)]
@@ -56,6 +83,20 @@ struct StateResponse {
     manual_pause: bool,
     pause_reason: String,
     library: Vec<LibraryItem>,
+    tb_enabled: bool,
+    tb_align: String,
+    tb_center_primary: bool,
+    tb_center_secondary: bool,
+    tb_center_screen: bool,
+    tb_offset_x: i32,
+    tb_animation: String,
+    tb_anim_ms: u32,
+    tb_style: String,
+    tb_color: String,
+    tb_opacity: u8,
+    tb_revert_on_exit: bool,
+    tb_revert_on_max: bool,
+    start_with_windows: bool,
 }
 
 #[derive(Deserialize)]
@@ -73,6 +114,20 @@ struct ConfigPatch {
     paths: Option<Vec<String>>,
     sequence: Option<Vec<String>>,
     url: Option<String>,
+    tb_enabled: Option<bool>,
+    tb_align: Option<String>,
+    tb_center_primary: Option<bool>,
+    tb_center_secondary: Option<bool>,
+    tb_center_screen: Option<bool>,
+    tb_offset_x: Option<i32>,
+    tb_animation: Option<String>,
+    tb_anim_ms: Option<u32>,
+    tb_style: Option<String>,
+    tb_color: Option<String>,
+    tb_opacity: Option<u8>,
+    tb_revert_on_exit: Option<bool>,
+    tb_revert_on_max: Option<bool>,
+    start_with_windows: Option<bool>,
 }
 
 fn make_window_icon() -> Option<Icon> {
@@ -198,6 +253,11 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
                                 path: p_str,
                             });
                         }
+                        #[cfg(windows)]
+                        let start_with_windows = taskbar::is_startup_enabled();
+                        #[cfg(not(windows))]
+                        let start_with_windows = false;
+
                         let resp = StateResponse {
                             fps: cfg.fps,
                             scale_mode: cfg.scale_mode.as_str().to_string(),
@@ -211,6 +271,20 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
                             manual_pause: st.manual_pause.load(Ordering::Relaxed),
                             pause_reason: reason,
                             library,
+                            tb_enabled: cfg.tb_enabled,
+                            tb_align: cfg.tb_align.as_str().to_string(),
+                            tb_center_primary: cfg.tb_center_primary,
+                            tb_center_secondary: cfg.tb_center_secondary,
+                            tb_center_screen: cfg.tb_center_screen,
+                            tb_offset_x: cfg.tb_offset_x,
+                            tb_animation: cfg.tb_animation.as_str().to_string(),
+                            tb_anim_ms: cfg.tb_anim_ms,
+                            tb_style: cfg.tb_style.as_str().to_string(),
+                            tb_color: cfg.tb_color,
+                            tb_opacity: cfg.tb_opacity,
+                            tb_revert_on_exit: cfg.tb_revert_on_exit,
+                            tb_revert_on_max: cfg.tb_revert_on_max,
+                            start_with_windows,
                         };
                         ("application/json", serde_json::to_vec(&resp).unwrap())
                     }
@@ -245,7 +319,7 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
                         if let Ok(p) = serde_json::from_str::<ConfigPatch>(body) {
                             let mut cfg = st.cfg.lock().unwrap();
                             if let Some(v) = p.fps { cfg.fps = v.clamp(10, 60); }
-                            if let Some(v) = p.scale_mode { cfg.scale_mode = ScaleMode::from_str(&v); }
+                            if let Some(ref v) = p.scale_mode { cfg.scale_mode = ScaleMode::from_str(v); }
                             if let Some(v) = p.dim_pct { cfg.dim_pct = v.min(60); }
                             if let Some(v) = p.half_speed { cfg.half_speed = v; }
                             if let Some(v) = p.auto_pause { cfg.auto_pause = v; }
@@ -253,6 +327,23 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
                             if let Some(v) = p.rotate_mins { cfg.rotate_mins = v; }
                             if let Some(v) = p.shuffle { cfg.shuffle = v; }
                             if let Some(v) = p.span_monitors { cfg.span_monitors = v; }
+                            if let Some(v) = p.tb_enabled { cfg.tb_enabled = v; }
+                            if let Some(v) = p.tb_align { cfg.tb_align = TaskbarAlign::from_str(&v); }
+                            if let Some(v) = p.tb_center_primary { cfg.tb_center_primary = v; }
+                            if let Some(v) = p.tb_center_secondary { cfg.tb_center_secondary = v; }
+                            if let Some(v) = p.tb_center_screen { cfg.tb_center_screen = v; }
+                            if let Some(v) = p.tb_offset_x { cfg.tb_offset_x = v.clamp(-500, 500); }
+                            if let Some(v) = p.tb_animation { cfg.tb_animation = TaskbarEasing::from_str(&v); }
+                            if let Some(v) = p.tb_anim_ms { cfg.tb_anim_ms = v.min(2000); }
+                            if let Some(v) = p.tb_style { cfg.tb_style = TaskbarStyle::from_str(&v); }
+                            if let Some(v) = p.tb_color { cfg.tb_color = v; }
+                            if let Some(v) = p.tb_opacity { cfg.tb_opacity = v.min(100); }
+                            if let Some(v) = p.tb_revert_on_exit { cfg.tb_revert_on_exit = v; }
+                            if let Some(v) = p.tb_revert_on_max { cfg.tb_revert_on_max = v; }
+                            #[cfg(windows)]
+                            if let Some(v) = p.start_with_windows {
+                                taskbar::set_startup_enabled(v);
+                            }
                             save_config(&cfg);
                             st.reload_needed.store(true, Ordering::Relaxed);
                         }
@@ -338,6 +429,23 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
                         }
                         ("application/json", b"{\"ok\":true}".to_vec())
                     }
+                    ("POST", "/api/portal/bounds") => {
+                        if let Ok(b) = serde_json::from_str::<PortalBoundsPatch>(body) {
+                            let _ = px.send_event(UserEvent::PortalBounds {
+                                x: b.x.unwrap_or(240.0),
+                                y: b.y.unwrap_or(145.0),
+                                width: b.width.unwrap_or(760.0),
+                                height: b.height.unwrap_or(500.0),
+                                visible: b.visible,
+                            });
+                        }
+                        ("application/json", b"{\"ok\":true}".to_vec())
+                    }
+                    ("POST", "/api/taskbar/recenter") => {
+                        #[cfg(windows)]
+                        taskbar::revert_all_taskbars();
+                        ("application/json", b"{\"ok\":true}".to_vec())
+                    }
                     ("POST", "/api/exit") => {
                         let _ = px.send_event(UserEvent::ExitApp);
                         ("application/json", b"{\"ok\":true}".to_vec())
@@ -356,18 +464,21 @@ fn start_dashboard_server(state: Arc<SharedState>, proxy: EventLoopProxy<UserEve
 }
 
 fn main() {
+    let args: Vec<String> = env::args().collect();
+    let minimized = args.iter().any(|a| a == "--minimized");
+
     #[cfg(windows)]
     unsafe {
         let existing = FindWindowW(std::ptr::null(), engine::to_wide("Vela — Live Wallpaper Dashboard").as_ptr());
         if !existing.is_null() {
-            ShowWindow(existing, SW_SHOW);
-            SetForegroundWindow(existing);
+            if !minimized {
+                let cmd = if IsIconic(existing) != 0 { SW_RESTORE } else { SW_SHOW };
+                ShowWindow(existing, cmd);
+                SetForegroundWindow(existing);
+            }
             return;
         }
     }
-
-    let args: Vec<String> = env::args().collect();
-    let minimized = args.iter().any(|a| a == "--minimized");
     let mut cfg = load_config();
     if let Some(arg_path) = args.get(1).filter(|a| *a != "--minimized" && Path::new(a.as_str()).exists()) {
         cfg.video_path = arg_path.clone();
@@ -390,7 +501,10 @@ fn main() {
     let proxy = event_loop.create_proxy();
     let port = start_dashboard_server(state.clone(), proxy.clone());
     #[cfg(windows)]
-    start_render_thread(state.clone());
+    {
+        start_render_thread(state.clone());
+        taskbar::start_taskbar_thread(state.clone());
+    }
     #[cfg(target_os = "macos")]
     start_render_thread(state.clone(), &event_loop);
 
@@ -408,9 +522,13 @@ fn main() {
         .build(&window)
         .unwrap();
 
-    let mut portal_win: Option<(WindowId, tao::window::Window, wry::WebView)> = None;
+    let mut portal_wv: Option<wry::WebView> = None;
+    let mut portal_rect = wry::Rect {
+        position: wry::dpi::LogicalPosition::new(240.0, 145.0).into(),
+        size: wry::dpi::LogicalSize::new(760.0, 500.0).into(),
+    };
 
-    event_loop.run(move |event, target, control_flow| {
+    event_loop.run(move |event, _target, control_flow| {
         *control_flow = ControlFlow::Wait;
         match event {
             Event::UserEvent(UserEvent::ShowDashboard) => {
@@ -418,49 +536,69 @@ fn main() {
                 window.set_focus();
             }
             Event::UserEvent(UserEvent::OpenPortal(url)) => {
-                let pw = WindowBuilder::new()
-                    .with_title("Vela Discover — Click Download to Auto-Apply")
-                    .with_inner_size(LogicalSize::new(1120.0, 720.0))
-                    .with_window_icon(make_window_icon())
-                    .build(target)
-                    .unwrap();
-                let pid = pw.id();
-                let st_dl = state.clone();
-                let wdir = wallpapers_dir();
-                let wv = WebViewBuilder::new()
-                    .with_url(&url)
-                    .with_download_started_handler(move |url_str, dest| {
-                        let fname = url_str
-                            .split('/')
-                            .last()
-                            .unwrap_or("wallpaper.mp4")
-                            .split('?')
-                            .next()
-                            .unwrap_or("wallpaper.mp4")
-                            .to_string();
-                        let safe_name = if fname.contains('.') { fname } else { format!("{fname}.mp4") };
-                        *dest = wdir.join(safe_name);
-                        true
-                    })
-                    .with_download_completed_handler(move |_url, path, success| {
-                        if success {
-                            if let Some(p) = path {
-                                if is_supported_media(&p) {
-                                    let mut cfg = st_dl.cfg.lock().unwrap();
-                                    cfg.video_path = p.to_string_lossy().into_owned();
-                                    save_config(&cfg);
-                                    st_dl.manual_pause.store(false, Ordering::Relaxed);
-                                    st_dl.reload_needed.store(true, Ordering::Relaxed);
+                if let Some(ref wv) = portal_wv {
+                    let _ = wv.load_url(&url);
+                    let _ = wv.set_bounds(portal_rect);
+                    let _ = wv.set_visible(true);
+                } else {
+                    let st_dl = state.clone();
+                    let wdir = wallpapers_dir();
+                    if let Ok(wv) = WebViewBuilder::new()
+                        .with_url(&url)
+                        .with_bounds(portal_rect)
+                        .with_visible(true)
+                        .with_download_started_handler(move |url_str, dest| {
+                            let fname = url_str
+                                .split('/')
+                                .last()
+                                .unwrap_or("wallpaper.mp4")
+                                .split('?')
+                                .next()
+                                .unwrap_or("wallpaper.mp4")
+                                .to_string();
+                            let safe_name = if fname.contains('.') { fname } else { format!("{fname}.mp4") };
+                            *dest = wdir.join(safe_name);
+                            true
+                        })
+                        .with_download_completed_handler(move |_url, path, success| {
+                            if success {
+                                if let Some(p) = path {
+                                    if is_supported_media(&p) {
+                                        let mut cfg = st_dl.cfg.lock().unwrap();
+                                        cfg.video_path = p.to_string_lossy().into_owned();
+                                        save_config(&cfg);
+                                        st_dl.manual_pause.store(false, Ordering::Relaxed);
+                                        st_dl.reload_needed.store(true, Ordering::Relaxed);
+                                    }
                                 }
                             }
-                        }
-                    })
-                    .build(&pw)
-                    .unwrap();
-                portal_win = Some((pid, pw, wv));
+                        })
+                        .build_as_child(&window)
+                    {
+                        portal_wv = Some(wv);
+                    }
+                }
+            }
+            Event::UserEvent(UserEvent::PortalBounds { x, y, width, height, visible }) => {
+                portal_rect = wry::Rect {
+                    position: wry::dpi::LogicalPosition::new(x, y).into(),
+                    size: wry::dpi::LogicalSize::new(width.max(1.0), height.max(1.0)).into(),
+                };
+                if let Some(ref wv) = portal_wv {
+                    if visible {
+                        let _ = wv.set_bounds(portal_rect);
+                        let _ = wv.set_visible(true);
+                    } else {
+                        let _ = wv.set_visible(false);
+                    }
+                }
             }
             Event::UserEvent(UserEvent::ExitApp) => {
                 state.running.store(false, Ordering::Relaxed);
+                #[cfg(windows)]
+                if state.cfg.lock().unwrap().tb_revert_on_exit {
+                    taskbar::revert_all_taskbars();
+                }
                 *control_flow = ControlFlow::Exit;
             }
             Event::WindowEvent {
@@ -471,9 +609,9 @@ fn main() {
                 if window_id == main_id {
                     // Hide to background instead of killing wallpaper
                     window.set_visible(false);
-                } else if let Some((pid, _, _)) = portal_win {
-                    if window_id == pid {
-                        portal_win = None;
+                    #[cfg(windows)]
+                    unsafe {
+                        ShowWindow(window.hwnd() as HWND, SW_HIDE);
                     }
                 }
             }

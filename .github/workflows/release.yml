@@ -72,8 +72,8 @@ jobs:
             <key>CFBundleName</key><string>Vela</string>
             <key>CFBundleDisplayName</key><string>Vela</string>
             <key>CFBundleIdentifier</key><string>com.reikuro404.vela</string>
-            <key>CFBundleVersion</key><string>2.1.0</string>
-            <key>CFBundleShortVersionString</key><string>2.1.0</string>
+            <key>CFBundleVersion</key><string>2.2.0</string>
+            <key>CFBundleShortVersionString</key><string>2.2.0</string>
             <key>CFBundleExecutable</key><string>vela</string>
             <key>CFBundleIconFile</key><string>vela</string>
             <key>CFBundlePackageType</key><string>APPL</string>
